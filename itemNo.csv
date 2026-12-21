@@ -1,0 +1,561 @@
+﻿itemNo,aldersgruppe,billettype,category
+10056,Voksen,Entré,Firma
+10063,Voksen,Entré,Undervisningsadgang
+14757,Voksen,Årskort,Årskort
+19572,Voksen,Entré,Dagsbillet
+19585,Ung,Entré,Dagsbillet
+19589,Voksen,Årskort,Årskort
+19590,Voksen,Entré,Dagsbillet
+19591,Ung,Entré,Dagsbillet
+19592,Barn,Entré,Dagsbillet
+19593,Barn,Entré,Dagsbillet
+19595,Voksen,Årskort,Årskort
+19596,Voksen,Entré,Dagsbillet
+19597,Ung,Entré,Dagsbillet
+19598,Barn,Entré,Dagsbillet
+19599,Barn,Entré,Dagsbillet
+19600,Barn,Entré,Dagsbillet
+19601,Voksen,Årskort,Årskort
+19602,Voksen,Entré,Dagsbillet
+19603,Ung,Entré,Dagsbillet
+19604,Barn,Entré,Dagsbillet
+19605,Barn,Entré,Dagsbillet
+19606,Barn,Entré,Dagsbillet
+19607,Voksen,Årskort,Årskort
+19612,Voksen,Entré,Dagsbillet
+19613,Voksen,Entré,Dagsbillet
+19614,Voksen,Entré,Dagsbillet
+19615,Voksen,Entré,Dagsbillet
+B00001,Barn,Entré,Undervisningsadgang
+B00002,Ung,Entré,Undervisningsadgang
+B00003,Voksen,Entré,Dagsbillet
+B00004,Barn,Entré,Undervisningsadgang
+B00005,Barn,Entré,Undervisningsadgang
+B00006,Voksen,Entré,Dagsbillet Fri
+B00007,Barn,Entré,Undervisningsadgang
+B00008,Voksen,Entré,Skal Slettes
+B00009,Barn,Entré,Undervisningsadgang
+B00010,Barn,Entré,Undervisningsadgang
+B00011,Barn,Entré,Undervisningsadgang
+B00012,Voksen,Entré,Undervisningsadgang
+B00013,Barn,Entré,Dagsbillet Selskab
+B00014,Voksen,Entré,Dagsbillet Fri
+B00015,Voksen,Entré,Dagsbillet
+B00016,Voksen,Entré,Dagsbillet
+B00017,Barn,Entré,Dagsbillet
+B00018,Ung,Entré,Dagsbillet
+B00019,Voksen,Entré,Dagsbillet
+B00020,Voksen,Entré,Dagsbillet
+B00021,Voksen,Entré,Dagsbillet Fri
+B00022,Voksen,Entré,Dagsbillet Fri
+B00023,Voksen,Entré,Dagsbillet Fri
+B00024,Voksen,Entré,Dagsbillet Fri
+B00025,Voksen,Entré,Dagsbillet Fri
+B00026,Ung,Entré,Dagsbillet
+B00027,Voksen,Entré,Dagsbillet
+B00028,Ung,Entré,Dagsbillet
+B00029,Barn,Entré,Dagsbillet
+B00030,Voksen,Entré,Dagsbillet
+B00031,Voksen,Entré,Dagsbillet Fri
+B00032,Voksen,Entré,Undervisningsadgang
+B00033,Voksen,Entré,Institutioner
+B00034,Ung,Entré,Undervisningsadgang
+B00035,Ung,Entré,Undervisningsadgang
+B00036,Ung,Entré,Undervisningsadgang
+B00037,Ung,Entré,Undervisningsadgang
+B00038,Ung,Entré,Undervisningsadgang
+B00039,Ung,Entré,Undervisningsadgang
+B00040,Voksen,Årskort,Årskort
+B00041,Voksen,Entré,Dagsbillet
+B00042,Ung,Entré,Dagsbillet
+B00043,Voksen,Entré,Samarbejdspartnere
+B00044,Voksen,Entré,Dagsbillet Fri
+B00045,Voksen,Entré,Dagsbillet
+B00046,Voksen,Entré,Undervisningsadgang
+B00047,Voksen,Entré,Dagsbillet Fri
+B00048,Voksen,Entré,Dagsbillet
+B00049,Voksen,Entré,Samarbejdspartnere
+B00050,Voksen,Entré,Samarbejdspartnere
+B00051,Voksen,Entré,Samarbejdspartnere
+B00052,Voksen,Entré,Samarbejdspartnere
+B00053,Voksen,Entré,Samarbejdspartnere
+B00054,Voksen,Entré,Samarbejdspartnere
+B00055,Voksen,Entré,Samarbejdspartnere
+B00056,Voksen,Entré,Samarbejdspartnere
+B00057,Voksen,Entré,Samarbejdspartnere
+B00058,Voksen,Entré,Samarbejdspartnere
+B00059,Voksen,Entré,Samarbejdspartnere
+B00060,Voksen,Entré,Samarbejdspartnere
+B00061,Voksen,Entré,Samarbejdspartnere
+B00062,Voksen,Entré,Samarbejdspartnere
+B00063,Voksen,Entré,Samarbejdspartnere
+B00064,Voksen,Entré,Samarbejdspartnere
+B00065,Voksen,Entré,Samarbejdspartnere
+B00066,Voksen,Entré,Samarbejdspartnere
+B00067,Voksen,Entré,Samarbejdspartnere
+B00068,Voksen,Entré,Samarbejdspartnere
+B00069,Voksen,Entré,Samarbejdspartnere
+B00070,Voksen,Entré,Samarbejdspartnere
+B00071,Voksen,Entré,Samarbejdspartnere
+B00072,Voksen,Entré,Samarbejdspartnere
+B00073,Voksen,Entré,Samarbejdspartnere
+B00074,Voksen,Entré,Samarbejdspartnere
+B00075,Voksen,Entré,Samarbejdspartnere
+B00076,Voksen,Entré,Samarbejdspartnere
+B00077,Voksen,Entré,Samarbejdspartnere
+B00078,Voksen,Entré,Dagsbillet
+B00079,Voksen,Entré,Dagsbillet
+B00080,Voksen,Entré,Dagsbillet
+B00081,Voksen,Entré,Dagsbillet
+B00082,Voksen,Entré,Dagsbillet
+B00083,Voksen,Entré,Dagsbillet
+B00084,Voksen,Entré,Dagsbillet Selskab
+B00085,Barn,Entré,Dagsbillet Selskab
+B00086,Voksen,Årskort,Årskort
+B00087,Barn,Entré,Dagsbillet Hotel
+B00088,Voksen,Årskort,Årskort
+B00089,Voksen,Årskort,Årskort
+B00090,Pensionist,Årskort,Årskort
+B00091,Pensionist,Årskort,Årskort
+B00092,Ung,Årskort,Årskort
+B00093,Barn,Entré,Dagsbillet
+B00094,Voksen,Entré,Samarbejdspartnere
+B00095,Barn,Entré,Undervisningsadgang
+B00096,Voksen,Årskort,Årskort
+B00098,Voksen,Årskort,Årskort
+B00099,Voksen,Entré,Skal Slettes
+B00100,Barn,Entré,Skal Slettes
+B00101,Voksen,Entré,Skal Slettes
+B00102,Barn,Entré,Skal Slettes
+B00103,Voksen,Entré,Skal Slettes
+B00104,Barn,Entré,Skal Slettes
+B00105,Voksen,Entré,Skal Slettes
+B00106,Barn,Entré,Skal Slettes
+B00107,Voksen,Entré,Dagsbillet Fri
+B00109,Voksen,Entré,Dagsbillet Fri
+B00110,Voksen,Årskort,Årskort
+B00111,Voksen,Entré,Skal Slettes
+B00112,Voksen,Entré,Skal Slettes
+B00114,Voksen,Entré,Dagsbillet
+B00115,Voksen,Entré,Dagsbillet
+B00116,Voksen,Entré,Dagsbillet
+B00117,Voksen,Entré,Dagsbillet
+B00118,Voksen,Entré,Dagsbillet Fri
+B00119,Voksen,Entré,Dagsbillet
+B00120,Voksen,Entré,Dagsbillet
+B00121,Barn,Entré,Dagsbillet
+B00122,Ung,Entré,Dagsbillet
+B00123,Voksen,Årskort,Årskort
+B00124,Voksen,Årskort,Årskort
+B00125,Voksen,Entré,Dagsbillet Fri
+B00126,Voksen,Entré,Dagsbillet Fri
+B00128,Voksen,Entré,Dagsbillet
+B00129,Voksen,Entré,Dagsbillet
+B00130,Voksen,Entré,Dagsbillet
+B00131,Voksen,Entré,Dagsbillet
+B00132,Barn,Entré,Dagsbillet
+B00135,Voksen,Entré,Dagsbillet
+B00136,Voksen,Entré,Dagsbillet
+B00137,Voksen,Entré,Dagsbillet
+B00139,Voksen,Entré,Dagsbillet
+B00140,Barn,Entré,Dagsbillet
+B00141,Barn,Entré,Dagsbillet
+B00142,Voksen,Entré,Dagsbillet
+B00143,Voksen,Entré,Dagsbillet
+B00144,Voksen,Entré,Dagsbillet
+B00146,Voksen,Entré,Dagsbillet
+B00147,Voksen,Entré,Dagsbillet Fri
+B00149,Voksen,Entré,Dagsbillet
+B00150,Voksen,Entré,Dagsbillet
+B00151,Voksen,Entré,Dagsbillet
+B00152,Voksen,Entré,Dagsbillet
+B00153,Ung,Entré,Dagsbillet
+B00154,Barn,Entré,Event
+B00155,Voksen,Entré,Dagsbillet
+B00156,Voksen,Entré,Dagsbillet Fri
+B00157,Voksen,Entré,Dagsbillet Fri
+B00158,Voksen,Entré,Ukendt
+B00159,Voksen,Entré,Dagsbillet
+B00162,Voksen,Entré,Dagsbillet
+B00164,Voksen,Entré,Dagsbillet
+B00165,Voksen,Entré,Dagsbillet Fri
+B00166,Voksen,Entré,Dagsbillet
+B00167,Voksen,Entré,Samarbejdspartnere
+B00168,Voksen,Entré,Dagsbillet Fri
+B00169,Voksen,Entré,Dagsbillet
+B00171,Voksen,Entré,Event
+B00172,Voksen,Entré,Samarbejdspartnere
+B00173,Voksen,Entré,Dagsbillet Fri
+B00174,Voksen,Entré,Dagsbillet
+B00175,Voksen,Entré,Dagsbillet
+B00176,Voksen,Entré,Nordic Tours
+B00177,Voksen,Entré,Event
+B00178,Voksen,Entré,Dagsbillet Fri
+B00179,Voksen,Entré,Dagsbillet Fri
+B00182,Voksen,Entré,Dagsbillet Fri
+B00183,Voksen,Entré,Dagsbillet Fri
+B00184,Voksen,Entré,Dagsbillet Fri
+B00185,Voksen,Entré,Dagsbillet
+B00187,Voksen,Entré,Event
+B00188,Voksen,Entré,Event
+B00189,Voksen,Entré,Firma
+B00190,Voksen,Entré,Firma
+B00191,Voksen,Entré,Firma
+B00192,Voksen,Entré,Dagsbillet
+B00193,Voksen,Entré,Dagsbillet
+B00194,Barn,Entré,Dagsbillet Selskab
+B00195,Voksen,Entré,Dagsbillet Selskab
+B00196,Voksen,Entré,Dagsbillet
+B00197,Voksen,Entré,Firma
+B00198,Voksen,Entré,Firma
+B00199,Voksen,Entré,Dagsbillet
+B00200,Voksen,Entré,Firma
+B00201,Voksen,Entré,Firma
+B00202,Barn,Entré,Firma
+B00203,Barn,Entré,Dagsbillet
+B00204,Voksen,Årskort,Årskort
+B00205,Voksen,Entré,Dagsbillet
+B00206,Barn,Entré,Dagsbillet
+B00207,Ung,Entré,Dagsbillet
+B00208,Voksen,Entré,Dagsbillet
+B00209,Voksen,Entré,Dagsbillet
+B00210,Barn,Entré,Dagsbillet
+B00211,Ung,Entré,Dagsbillet
+B00212,Voksen,Entré,Dagsbillet
+B00216,Voksen,Entré,Dagsbillet
+B00217,Voksen,Entré,Dagsbillet
+B00218,Voksen,Entré,Firma
+B00220,Voksen,Entré,Event
+B00221,Barn,Entré,Event
+B00222,Ung,Entré,Event
+B00223,Voksen,Entré,Dagsbillet
+B00224,Ung,Entré,Dagsbillet
+B00225,Voksen,Entré,Dagsbillet
+B00226,Voksen,Entré,Event
+B00227,Voksen,Entré,Event
+B00228,Voksen,Entré,Samarbejdspartnere
+B00229,Voksen,Entré,Firma
+B00230,Voksen,Årskort,Årskort
+B00231,Voksen,Entré,Firma
+B00232,Voksen,Entré,Dagsbillet Fri
+B00233,Voksen,Entré,Dagsbillet Fri
+B00235,Voksen,Entré,Dagsbillet
+B00236,Voksen,Entré,Firma
+B00237,Voksen,Entré,Event
+B00238,Voksen,Entré,Dagsbillet Fri
+B00239,Voksen,Entré,Dagsbillet
+B00240,Voksen,Entré,Firma
+B00241,Voksen,Entré,Event
+B00242,Voksen,Entré,Ukendt
+B00243,Voksen,Entré,Dagsbillet Fri
+B00244,Voksen,Entré,Dagsbillet Fri
+B00245,Voksen,Entré,Ukendt
+B00246,Voksen,Entré,Ukendt
+B00247,Voksen,Entré,Ukendt
+B00248,Voksen,Entré,Event
+B00249,Voksen,Entré,Event
+B00250,Voksen,Entré,Event
+B00251,Voksen,Entré,Event
+B00252,Voksen,Entré,Dagsbillet
+B00253,Voksen,Entré,Dagsbillet Fri
+B00254,Voksen,Entré,Event
+B00255,Voksen,Entré,Dagsbillet Fri
+B00256,Voksen,Entré,Ukendt
+B00257,Voksen,Entré,Selskaber
+B00258,Voksen,Entré,Dagsbillet Fri
+B00260,Voksen,Entré,Event
+B00261,Voksen,Entré,Dagsbillet
+B00262,Barn,Entré,Event
+B00263,Voksen,Entré,Event
+B00264,Barn,Entré,Event
+B00266,Voksen,Entré,Dagsbillet Fri
+B00267,Voksen,Entré,Dagsbillet Fri
+B00269,Voksen,Entré,Dagsbillet Fri
+B00274,Voksen,Entré,Dagsbillet Hotel
+B00275,Voksen,Entré,Event
+B00276,Voksen,Entré,Event
+B00277,Voksen,Entré,Event
+B00279,Voksen,Entré,Event
+B00280,Voksen,Entré,Event
+B00281,Voksen,Entré,Event
+B00282,Voksen,Entré,Dagsbillet Fri
+B00283,Voksen,Entré,Event
+B00284,Voksen,Entré,Event
+B00285,Barn,Entré,Event
+B00289,Voksen,Entré,Firma
+B00290,Voksen,Entré,Dagsbillet Hotel
+B00291,Voksen,Entré,Samarbejdspartnere
+B00292,Voksen,Entré,Samarbejdspartnere
+B00293,Barn,Entré,Samarbejdspartnere
+B00294,Voksen,Entré,Samarbejdspartnere
+B00295,Voksen,Entré,Dagsbillet Hotel
+B00296,Barn,Entré,Dagsbillet Hotel
+B00297,Voksen,Entré,Dagsbillet Hotel
+B00298,Barn,Entré,Dagsbillet Hotel
+B00299,Voksen,Entré,Dagsbillet Hotel
+B00300,Barn,Entré,Dagsbillet Hotel
+B00301,Voksen,Entré,Dagsbillet Hotel
+B00302,Barn,Entré,Dagsbillet Hotel
+B00303,Voksen,Entré,Dagsbillet Hotel
+B00304,Barn,Entré,Dagsbillet Hotel
+B00305,Voksen,Entré,Dagsbillet Hotel
+B00306,Barn,Entré,Dagsbillet Hotel
+B00307,Voksen,Entré,Dagsbillet Hotel
+B00308,Barn,Entré,Dagsbillet Hotel
+B00309,Voksen,Entré,Dagsbillet Hotel
+B00310,Barn,Entré,Dagsbillet Hotel
+B00311,Voksen,Entré,Dagsbillet Hotel
+B00312,Barn,Entré,Dagsbillet Hotel
+B00313,Voksen,Entré,Dagsbillet Hotel
+B00314,Barn,Entré,Dagsbillet Hotel
+B00315,Voksen,Entré,Dagsbillet Hotel
+B00316,Barn,Entré,Dagsbillet Hotel
+B00317,Voksen,Entré,Dagsbillet Hotel
+B00318,Barn,Entré,Dagsbillet Hotel
+B00319,Voksen,Entré,Dagsbillet Hotel
+B00320,Barn,Entré,Dagsbillet Hotel
+B00321,Voksen,Entré,Dagsbillet Hotel
+B00322,Barn,Entré,Dagsbillet Hotel
+B00323,Voksen,Entré,Dagsbillet Hotel
+B00324,Barn,Entré,Dagsbillet Hotel
+B00325,Voksen,Entré,Dagsbillet Hotel
+B00326,Barn,Entré,Dagsbillet Hotel
+B00327,Voksen,Entré,Dagsbillet Hotel
+B00328,Barn,Entré,Dagsbillet Hotel
+B00329,Voksen,Entré,Dagsbillet Hotel
+B00330,Barn,Entré,Dagsbillet Hotel
+B00331,Voksen,Entré,Dagsbillet Hotel
+B00332,Barn,Entré,Dagsbillet Hotel
+B00333,Barn,Entré,Nordic Tours
+B00334,Voksen,Entré,Dagsbillet Hotel
+B00335,Barn,Entré,Dagsbillet Hotel
+B00336,Voksen,Entré,Dagsbillet Hotel
+B00337,Barn,Entré,Dagsbillet Hotel
+B00338,Voksen,Entré,Event
+B00339,Voksen,Årskort,Årskort
+B00340,Voksen,Entré,Dagsbillet
+B00341,Voksen,Entré,Dagsbillet Fri
+B00342,Voksen,Entré,Dagsbillet Fri
+B00343,Voksen,Entré,Dagsbillet Fri
+B00344,Voksen,Entré,Event
+B00345,Voksen,Entré,Event
+B00346,Voksen,Entré,Event
+B00347,Voksen,Entré,Event
+B00348,Voksen,Entré,Event
+B00349,Voksen,Entré,Event
+B00350,Ung,Entré,Event
+B00351,Ung,Entré,Event
+B00352,Voksen,Entré,Event
+B00353,Voksen,Entré,Dagsbillet Fri
+B00354,Voksen,Entré,Dagsbillet
+B00355,Voksen,Entré,Event
+B00356,Ung,Entré,Event
+B00357,Ung,Entré,Event
+B00361,Voksen,Entré,Dagsbillet
+B00362,Barn,Entré,Dagsbillet
+B00363,Ung,Entré,Dagsbillet
+B00364,Voksen,Entré,Dagsbillet
+B00365,Barn,Entré,Dagsbillet
+B00366,Ung,Entré,Dagsbillet
+B00367,Voksen,Entré,Event
+B00368,Voksen,Entré,Samarbejdspartnere
+B00369,Voksen,Entré,Event
+B00370,Voksen,Entré,Event
+B00371,Voksen,Entré,Dagsbillet Hotel
+B00372,Barn,Entré,Dagsbillet Hotel
+B00373,Voksen,Entré,Event
+B00374,Voksen,Entré,Event
+B00375,Voksen,Entré,Event
+B00376,Voksen,Entré,Event
+B00377,Voksen,Entré,Event
+B00378,Voksen,Entré,Event
+B00379,Voksen,Entré,Event
+B00380,Voksen,Entré,Event
+B00381,Voksen,Entré,Event
+B00382,Voksen,Årskort,Årskort
+B00383,Voksen,Entré,Event
+B00384,Voksen,Entré,Event
+B00385,Voksen,Årskort,Årskort
+B00386,Voksen,Årskort,Årskort
+B00387,Voksen,Årskort,Årskort
+B00388,Voksen,Årskort,Årskort
+B00389,Voksen,Entré,Event
+B00390,Voksen,Entré,Event
+B00391,Voksen,Entré,Event
+B00392,Voksen,Entré,Event
+B00393,Voksen,Entré,Event
+B00394,Voksen,Entré,Event
+B00395,Voksen,Entré,Event
+B00396,Voksen,Entré,Event
+B00397,Voksen,Entré,Event
+B00398,Voksen,Entré,Event
+B00399,Voksen,Entré,Event
+B00400,Voksen,Entré,Event
+B00401,Voksen,Entré,Event
+B00402,Voksen,Entré,Event
+B00403,Voksen,Entré,Event
+B00404,Voksen,Entré,Event
+B00405,Voksen,Entré,Event
+B00406,Voksen,Entré,Event
+B00407,Voksen,Entré,Event
+B00408,Voksen,Entré,Event
+B00409,Voksen,Entré,Event
+B00410,Voksen,Entré,Event
+B00411,Voksen,Entré,Event
+B00412,Voksen,Entré,Event
+B00413,Voksen,Entré,Event
+B00414,Voksen,Entré,Event
+B00415,Voksen,Entré,Event
+B00416,Voksen,Entré,Event
+B00417,Voksen,Entré,Event
+B00418,Voksen,Entré,Firma
+B00419,Voksen,Entré,Event
+B00420,Voksen,Entré,Event
+B00421,Voksen,Entré,Event
+B00422,Voksen,Entré,Event
+B00423,Voksen,Entré,Event
+B00425,Voksen,Entré,Event
+B00426,Voksen,Entré,Event
+B00428,Barn,Entré,Event
+B00429,Voksen,Entré,Event
+B00430,Voksen,Entré,Event
+B00431,Voksen,Entré,Event
+B00432,Ung,Entré,Event
+B00433,Voksen,Entré,Event
+B00434,Voksen,Entré,Event
+B00435,Voksen,Entré,Event
+B00436,Voksen,Entré,Samarbejdspartnere
+B00437,Voksen,Entré,Dagsbillet
+B00438,Pensionist,Entré,Dagsbillet
+B00439,Pensionist,Entré,Dagsbillet
+B00440,Ung,Entré,Ukendt
+B00441,Ung,Entré,Ukendt
+B00442,Voksen,Entré,Ukendt
+B00443,Voksen,Entré,Ukendt
+B00444,Voksen,Årskort,Årskort
+B00445,Voksen,Entré,Ukendt
+B00446,Voksen,Entré,Dagsbillet
+B00447,Barn,Årskort,Årskort
+B00448,Voksen,Årskort,Årskort
+B00449,Voksen,Entré,Dagsbillet
+B00451,Pensionist,Årskort,Årskort
+B00454,Voksen,Entré,Event
+B00457,Voksen,Entré,Dagsbillet Fri
+B00458,Voksen,Entré,Event
+B00459,Voksen,Årskort,Årskort
+B00460,Voksen,Entré,Event
+B00461,Voksen,Entré,Event
+B00462,Voksen,Entré,Event
+B00463,Voksen,Årskort,Årskort
+B00464,Voksen,Entré,Ukendt
+B00465,Voksen,Entré,Dagsbillet
+B00466,Voksen,Entré,Ukendt
+B00467,Voksen,Entré,Event
+B00468,Voksen,Entré,Event
+B00469,Voksen,Entré,Dagsbillet
+B00470,Voksen,Entré,Nordic Tours
+B00471,Ung,Entré,Dagsbillet
+B00472,Barn,Entré,Dagsbillet
+B00473,Voksen,Entré,Event
+B00474,Voksen,Entré,Dagsbillet Fri
+B00476,Voksen,Entré,Dagsbillet
+B00477,Voksen,Entré,Dagsbillet
+B00478,Voksen,Entré,Dagsbillet
+B00479,Voksen,Entré,Undervisningsadgang
+B00480,Voksen,Entré,Undervisningsadgang
+B00481,Voksen,Entré,Dagsbillet
+B00482,Voksen,Entré,Event
+B00483,Voksen,Årskort,Årskort
+B00484,Voksen,Entré,Dagsbillet
+B00485,Voksen,Entré,Dagsbillet
+B00486,Voksen,Entré,Dagsbillet
+B00487,Barn,Entré,Ukendt
+B00491,Barn,Entré,Ukendt
+B00492,Voksen,Entré,Ukendt
+B00494,Voksen,Entré,Dagsbillet
+B00495,Voksen,Entré,Dagsbillet
+B00496,Voksen,Entré,Dagsbillet
+B00497,Voksen,Entré,Dagsbillet
+B00498,Voksen,Entré,Dagsbillet
+B00499,Voksen,Entré,Dagsbillet
+B00500,Voksen,Entré,Dagsbillet
+B00501,Voksen,Entré,Dagsbillet
+B00502,Voksen,Entré,Dagsbillet
+B00503,Voksen,Entré,Dagsbillet
+B00504,Voksen,Entré,Dagsbillet
+B00505,Voksen,Entré,Ukendt
+B00506,Voksen,Entré,Dagsbillet
+B00507,Voksen,Entré,Dagsbillet
+B00508,Voksen,Entré,Dagsbillet
+B00509,Voksen,Årskort,Årskort
+B00510,Voksen,Årskort,Årskort
+B00511,Voksen,Årskort,Årskort
+B00512,Ung,Årskort,Årskort
+B00513,Pensionist,Årskort,Årskort
+B00514,Voksen,Årskort,Årskort
+B00515,Voksen,Entré,Ukendt
+B00516,Voksen,Entré,Besættelsesmuseet
+B00517,Voksen,Entré,Dagsbillet
+B00518,Voksen,Entré,Dagsbillet
+B00519,Voksen,Årskort,Årskort
+B00520,Barn,Årskort,Årskort
+B00521,Pensionist,Årskort,Årskort
+B00522,Barn,Årskort,Årskort
+B00523,Ung,Årskort,Årskort
+B00524,Barn,Årskort,Årskort
+B00525,Voksen,Entré,Dagsbillet
+B00527,Barn,Entré,Dagsbillet
+B00528,Ung,Entré,Dagsbillet
+B00530,Voksen,Entré,Dagsbillet
+B00531,Ung,Entré,Dagsbillet
+B00532,Barn,Entré,Dagsbillet
+B00533,Barn,Entré,Dagsbillet
+B00534,Voksen,Entré,Dagsbillet
+B00535,Ung,Entré,Dagsbillet
+B00536,Barn,Entré,Dagsbillet
+B00537,Barn,Entré,Dagsbillet
+B00538,Barn,Entré,Dagsbillet
+B00539,Voksen,Entré,Dagsbillet
+B00540,Barn,Entré,Dagsbillet
+B00542,Barn,Entré,Dagsbillet
+B00543,Voksen,Entré,Dagsbillet
+B00544,Voksen,Entré,Dagsbillet
+B00545,Ung,Entré,Dagsbillet
+B00546,Barn,Entré,Dagsbillet
+B00547,Barn,Entré,Dagsbillet
+B00548,Barn,Entré,Dagsbillet
+B00549,Voksen,Entré,Dagsbillet
+B00550,Barn,Entré,Dagsbillet
+B00552,Voksen,Entré,Dagsbillet
+B00553,Voksen,Entré,Ukendt
+B00554,Voksen,Entré,Ukendt
+B00555,Voksen,Årskort,Årskort
+B00556,Voksen,Entré,Ukendt
+B00557,Voksen,Årskort,Årskort
+B00558,Voksen,Entré,Ukendt
+B00559,Voksen,Årskort,Årskort
+B00560,Voksen,Entré,Firma
+B00561,Voksen,Entré,Dagsbillet Fri
+B00562,Voksen,Entré,Dagsbillet
+B00563,Voksen,Entré,Dagsbillet
+B00564,Voksen,Entré,Dagsbillet
+B00565,Voksen,Entré,Dagsbillet
+B00566,Pensionist,Entré,Ukendt
+B00567,Voksen,Entré,Dagsbillet
+B00568,Voksen,Entré,Dagsbillet
+B00569,Barn,Entré,Ukendt
+B00570,Barn,Entré,Ukendt
+B00571,Voksen,Entré,Ukendt
+B00572,Voksen,Entré,Ukendt
+B00573,Barn,Entré,Ukendt
+B00574,Voksen,Entré,Ukendt
+B00575,Voksen,Entré,Ukendt
+B00576,Voksen,Entré,Ukendt
+B00577,Voksen,Entré,Ukendt
+B00578,Voksen,Entré,Ukendt
+B00579,Voksen,Entré,Ukendt
+B00580,Voksen,Entré,Dagsbillet
+B00581,Voksen,Entré,Dagsbillet
+B00582,Voksen,Entré,Dagsbillet
+,,,
+Der er ikke anvendt nogen filtre,,,
