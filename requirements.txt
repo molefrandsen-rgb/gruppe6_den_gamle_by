@@ -1,0 +1,11 @@
+jupyter
+ipykernel
+jupyter-cache
+numpy
+pandas
+matplotlib
+scikit-learn
+scipy
+pyarrow
+openpyxl
+jinja2
