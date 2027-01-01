@@ -1,0 +1,1111 @@
+---
+title: "Den Gamle By"
+subtitle: "14-dages prognose af daglige gæster: forklarende variable, rolling origin CV og test"
+author: "Gruppe 6"
+date: today
+lang: da
+format:
+  html:
+    toc: true
+    toc-title: "Indhold"
+    number-sections: true
+    embed-resources: true
+    code-copy: true
+    fig-align: center
+jupyter: python3
+---
+
+Dette dokument bygger videre på underviserens opskrift (*Train/test-split og rolling origin CV*). Opbygningen er den samme, men med en prognosehorisont på 14 dage og mange flere forklarende variable:
+
+1. Aggregér entrélogs til ét besøgstal pr. dag.
+2. Undersøg data.
+3. Byg forklarende variable fra kalenderen, ferieplanen, Den Gamle Bys arrangementer og Aarhus Havns krydstogtanløb.
+4. Del op: træning = 2023-2024, test = 2025. Testdata er lukket, indtil alle valg er låst.
+5. Rolling origin CV på træningsdata med blokke på 14 dage, fordi prognosen skal række 14 dage frem.
+6. Vælg model og indstillinger med CV: lasso (som i opskriften), gradient boosting, extra trees og et gennemsnit af de to sidste.
+7. Test, hvilke grupper af variable der hjælper.
+8. Beregn prognoseintervallet ud fra krydsvalideringen på 2024.
+9. Lås alle valg (model, indstillinger, variable og interval), før 2025 bruges.
+10. Åbn testen: evaluér én gang på 2025, sammenlign med Den Gamle Bys metode, *samme ugedag sidste år*, og mål intervallets dækning.
+11. Lav den endelige prognose for de 14 dage efter sidste dag i data.
+
+**Testdata (2025) er lukket** indtil afsnittet "Åbn testen". Før det findes der ingen variabel med testdata, og en kontrol stopper koden, hvis noget fra 2025 bliver brugt for tidligt.
+
+Kørslen tager omkring 10 minutter, fordi mange modeller skal trænes på 26 folds.
+
+# Pakker og indstillinger
+
+```{python}
+#| label: pakker
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.base import clone
+from sklearn.ensemble import ExtraTreesRegressor, HistGradientBoostingRegressor, VotingRegressor
+from sklearn.linear_model import Lasso
+from sklearn.metrics import make_scorer, mean_absolute_error
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit, cross_val_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+```
+
+Alle filer ligger i mappen `data` ved siden af dette dokument. Skriv den fulde sti, ligesom i opskriften, hvis dokumentet ligger et andet sted.
+
+```{python}
+#| label: indstillinger
+# Mappen med data (r foran gør, at backslash ikke giver problemer)
+MAPPE = Path(
+    "/mnt/c/Users/MOLEF/OneDrive - EaDania/PB Dataanalyse/1. Semester/1. semesterprojekt/Den Gamle By/data"
+)
+
+LOGFIL = MAPPE / "entranceLogs_anonymiseret_2023_2025.parquet"
+ITEMFIL = MAPPE / "itemNo.csv"   # billetkatalog - kun til at undersøge data, ikke i modellen
+FERIEFIL = MAPPE / "ferier_og_helligdage_2023_2025_aarhus.xlsx"
+ARRANGEMENTFIL = MAPPE / "dengamleby_arrangementer_2023_2025.xlsx"
+KRYDSTOGT_MOENSTER = "Wayback_anløbslister.xlsx"   # Aarhus Havns anløbsliste, fx "Wayback_anløbslister.csv"
+
+TEST_START = "2025-01-01"   # alt fra denne dato er testdata
+HORISONT = 14               # prognosehorisont = antal dage i hver valideringsblok
+ANTAL_FOLDS = 26            # 26 x 14 = 364 dage dækker (næsten) hele 2024
+UD_MAPPE = Path("resultater")
+UD_MAPPE.mkdir(exist_ok=True)
+
+BLAA, ORANGE, GRAA = "#257de0", "#f47230", "#666666"   # farver i figurerne
+```
+
+- `HORISONT = 14` er ændret fra 30 i opskriften. Valideringsblokkene skal være lige så lange som den prognose, vi skal lave. Så måler CV præcis den situation, Den Gamle By står i: "vi kender data til i går og skal forudsige de næste 14 dage".
+- Med blokke på 14 dage skal der 26 folds til for at dække 2024.
+- `KRYDSTOGT_MOENSTER` er filnavnet på anløbslisten. Man kan også skrive et mønster som `"*nl*bsliste*.*"`, som finder filen både som csv og xlsx, også hvis "ø" i filnavnet bliver lavet om, når filen flyttes.
+
+# Undersøg datafilerne
+
+Før vi bygger modellen, ser vi på de filer, der indgår. For hver fil vises de første rækker (`head`), antal rækker og kolonner (`shape`) og kolonnernes datatyper og manglende værdier (`info`).
+
+| Fil | Kilde | Bruges til |
+|---|---|---|
+| Entrélogs (parquet) | Den Gamle By | Det, vi forudsiger: antal gæster pr. dag |
+| `itemNo.csv` | Den Gamle By | Kun til at forstå data: hvilke billetter gæsterne kommer på. Indgår ikke i modellen |
+| Ferieplan (xlsx) | Aarhus Kommune | Skoleferier og skolefridage |
+| Arrangementer (xlsx) | Den Gamle By | Jul i Den Gamle By, Allehelgen, By Night m.m. |
+| Anløbsliste | Aarhus Havn | Krydstogtanløb og passagerer |
+
+## Entrélogs
+
+```{python}
+#| label: undersoeg-logs
+logs_alle = pd.read_parquet(LOGFIL)   # alle kolonner, kun til at undersøge filen
+print("shape:", logs_alle.shape)
+logs_alle.info()
+logs_alle.head()
+```
+
+```{python}
+#| label: undersoeg-logs-typer
+# Hvilke typer adgange findes der, og hvor mange gæster står hver type for?
+print(logs_alle.groupby("entranceType")["guests"].agg(raekker="size", gaester="sum").sort_values("gaester", ascending=False))
+print("\nPeriode:", pd.to_datetime(logs_alle["entranceDate"]).min().date(), "til",
+      pd.to_datetime(logs_alle["entranceDate"]).max().date())
+```
+
+- Hver række er én registrering ved indgangen. `guests` er antal gæster på registreringen, og `itemNo` er billetnummeret.
+- Modellen bruger kun `entranceDate` og `guests`. Alle typer adgange summeres, også de få negative korrektioner (*Manual Entrance Regulation*).
+
+## Billetkatalog (itemNo.csv)
+
+```{python}
+#| label: undersoeg-itemno
+item = pd.read_csv(ITEMFIL, encoding="utf-8-sig", dtype=str, keep_default_na=False)
+item = item[(item["itemNo"] != "") & ~item["itemNo"].str.startswith("Der er")]   # fjern tom række og fodnote
+print("shape:", item.shape)
+item.info()
+item.head()
+```
+
+```{python}
+#| label: undersoeg-itemno-kobling
+# Kobl billetnumrene på entrélogs for at se, hvilke billetter gæsterne kommer på
+logs_alle["itemNo"] = logs_alle["itemNo"].astype(str).str.strip()
+koblet = logs_alle.merge(item, on="itemNo", how="left")
+print(f"Andel af gæsterne, hvis billet findes i kataloget: "
+      f"{koblet.loc[koblet['category'].notna(), 'guests'].sum() / koblet['guests'].sum():.1%}\n")
+
+aar = pd.to_datetime(koblet["entranceDate"]).dt.year
+print(koblet.pivot_table(index=koblet["category"].fillna("(ukendt)"), columns=aar, values="guests", aggfunc="sum", fill_value=0)
+            .assign(i_alt=lambda d: d.sum(axis=1)).sort_values("i_alt", ascending=False))
+```
+
+- Kataloget oversætter hvert billetnummer til aldersgruppe, billettype og kategori.
+- Tabellen viser, hvor mange gæster hver billetkategori står for pr. år, fx dagsbilletter, årskort og undervisning.
+- Kataloget bruges ikke i modellen, fordi vi forudsiger det samlede antal gæster. Det viser bare, hvad gæstetallet består af. En mulig videreudvikling er at lave en prognose pr. kategori.
+
+## Ferieplan
+
+```{python}
+#| label: undersoeg-ferie
+plan_raa = pd.read_excel(FERIEFIL)
+print("shape:", plan_raa.shape)
+plan_raa.info()
+print(plan_raa["Type"].value_counts())
+plan_raa.head()
+```
+
+## Arrangementer
+
+```{python}
+#| label: undersoeg-arrangementer
+arr_raa = pd.read_excel(ARRANGEMENTFIL)
+print("shape:", arr_raa.shape)
+arr_raa.info()
+print(arr_raa["Kategori"].value_counts())
+arr_raa.head()
+```
+
+## Anløbsliste for krydstogtskibe
+
+```{python}
+#| label: undersoeg-krydstogt
+kt_sti = sorted(MAPPE.glob(KRYDSTOGT_MOENSTER))[0]
+kt_raa = pd.read_csv(kt_sti, sep=";") if kt_sti.suffix.lower() == ".csv" else pd.read_excel(kt_sti)
+print("Fil:", kt_sti.name, "  shape:", kt_raa.shape)
+kt_raa.info()
+kt_raa.head()
+```
+
+- Filen kan have ekstra kolonner fra en pivottabel. Under forklarende variable vælges kun de kolonner, der skal bruges: ankomstdato, antal gæster, nationalitet og aflyst.
+
+```{python}
+#| label: ryd-op
+del logs_alle, koblet   # frigør hukommelse - de store tabeller skal ikke bruges igen
+```
+
+# Indlæs og aggregér til dagligt niveau
+
+Denne del er den samme som i opskriften.
+
+```{python}
+#| label: indlaes
+# Indlæs kun de to kolonner, vi skal bruge
+logs = pd.read_parquet(LOGFIL, columns=["entranceDate", "guests"])
+
+# Læg gæsterne sammen pr. dag, og giv kolonnerne danske navne
+dagligt = (
+    logs.groupby("entranceDate", as_index=False)["guests"].sum()
+        .rename(columns={"entranceDate": "dato", "guests": "besog"})
+)
+dagligt["dato"] = pd.to_datetime(dagligt["dato"])
+dagligt = dagligt.sort_values("dato").reset_index(drop=True)
+
+# Alle kalenderdage fra første til sidste dato - der må ikke mangle nogen
+alle_dage = pd.date_range(dagligt["dato"].min(), dagligt["dato"].max())
+assert len(alle_dage) == len(dagligt), "Der mangler dage i datasættet"
+
+print(f"{len(logs)} adgange er samlet til {len(dagligt)} dage "
+      f"({dagligt['dato'].min().date()} til {dagligt['dato'].max().date()})")
+```
+
+- `guests` summeres over alle typer adgange, også de få negative korrektioner (*Manual Entrance Regulation*). Det er de tal, Den Gamle By selv tæller.
+
+Prognosen skal række 14 dage ud over sidste dag i data. Derfor laver vi en tidsakse, der fortsætter 14 dage efter 31.12.2025. Alle forklarende variable bygges på den lange akse, mens `besog` kun findes for de kendte dage.
+
+```{python}
+#| label: tidsakse
+SIDSTE_DAG = dagligt["dato"].max()
+PROGNOSE_DAGE = pd.date_range(SIDSTE_DAG + pd.Timedelta(days=1), periods=HORISONT)
+AKSE = pd.date_range(dagligt["dato"].min(), PROGNOSE_DAGE[-1])   # kendte dage + prognosedage
+
+besog = dagligt.set_index("dato")["besog"].astype(float)
+print(f"Prognosen dækker {PROGNOSE_DAGE[0].date()} til {PROGNOSE_DAGE[-1].date()}")
+```
+
+# Forklarende variable
+
+Alle variable skal være kendt 14 dage i forvejen. Ellers kan de ikke bruges i en prognose. Kalender, helligdage, ferier, arrangementer og krydstogtskibenes sejlplan kendes alle længe før. Vejret i byen kendes derimod først på dagen, og dem bruger vi derfor ikke (se @sec-ikke-med).
+
+Variablene samles i **grupper** efter emne og kilde. Det gør det let at teste, om en hel gruppe hjælper (@sec-grupper).
+
+```{python}
+#| label: grupper-start
+V = pd.DataFrame(index=AKSE)   # alle forklarende variable, én række pr. dag
+GRUPPER = {}                   # gruppenavn -> liste af kolonnenavne
+
+
+def tilfoej_gruppe(navn, df):
+    """Læg kolonnerne fra df ind i V og husk, hvilken gruppe de hører til."""
+    global V
+    df = df.reindex(AKSE).fillna(0).astype(float)
+    V = pd.concat([V, df], axis=1)
+    GRUPPER[navn] = list(df.columns)
+```
+
+- `V` får én række pr. dag på den lange tidsakse, inklusive de 14 prognosedage.
+- `fillna(0)` betyder, at en dag uden fx et arrangement eller et skib får værdien 0.
+
+## Kalender (kilde: datoen selv)
+
+```{python}
+#| label: kalender
+kal = pd.DataFrame({"ugedag": AKSE.dayofweek.astype(str), "maaned": AKSE.month.astype(str)}, index=AKSE)
+kal = pd.get_dummies(kal, drop_first=True, dtype=int)
+kal["dag_i_aaret"] = AKSE.dayofyear
+kal["weekend"] = (AKSE.dayofweek >= 5).astype(int)
+tilfoej_gruppe("kalender", kal)
+```
+
+- Ugedag og måned laves om til dummyvariable præcis som i opskriften (`drop_first=True`).
+- `dag_i_aaret` (1-366) giver træmodellerne mulighed for at skelne fx starten og slutningen af en måned.
+
+## Danske og udenlandske helligdage (kilde: beregnet)
+
+Helligdagene beregnes ud fra påskedagen. Det betyder, at de også findes for 2026, hvor vi skal lave prognosen. Datoerne er de samme som i ferieplanen fra kommunen. Tyske, norske og svenske helligdage er også lavet som en gruppe, fordi turister fra nabolandene kunne tænkes at komme, når de selv har fri. Gruppetesten (@sec-grupper) viser, om de skal med i den endelige model.
+
+```{python}
+#| label: helligdage
+def paaskedag(aar):
+    """Påskesøndag i den gregorianske kalender."""
+    a, b, c = aar % 19, aar // 100, aar % 100
+    d, e = b // 4, b % 4
+    g = (b - (b + 8) // 25 + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    l = (32 + 2 * e + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    return pd.Timestamp(aar, (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def helligdage(land, aar):
+    """{dato: navn} for officielle helligdage. DE = nordtyske delstater. SE inkl. midsommerafton."""
+    p, D, T = paaskedag(aar), pd.Timedelta, pd.Timestamp
+    if land == "dk":
+        h = {T(aar, 1, 1): "nytaar", p - D(days=3): "skaertorsdag", p - D(days=2): "langfredag", p: "paaskedag",
+             p + D(days=1): "2_paaskedag", p + D(days=39): "kr_himmelfart", p + D(days=49): "pinsedag",
+             p + D(days=50): "2_pinsedag", T(aar, 12, 25): "juledag", T(aar, 12, 26): "2_juledag"}
+        if aar <= 2023:
+            h[p + D(days=26)] = "store_bededag"   # afskaffet fra 2024
+    elif land == "de":
+        h = {T(aar, 1, 1): "", p - D(days=2): "", p + D(days=1): "", T(aar, 5, 1): "", p + D(days=39): "",
+             p + D(days=50): "", T(aar, 10, 3): "", T(aar, 10, 31): "", T(aar, 12, 25): "", T(aar, 12, 26): ""}
+    elif land == "no":
+        h = {T(aar, 1, 1): "", p - D(days=3): "", p - D(days=2): "", p: "", p + D(days=1): "", T(aar, 5, 1): "",
+             T(aar, 5, 17): "", p + D(days=39): "", p + D(days=49): "", p + D(days=50): "", T(aar, 12, 25): "",
+             T(aar, 12, 26): ""}
+    else:  # se
+        j, a = T(aar, 6, 20), T(aar, 10, 31)
+        midsommer = j + D(days=(5 - j.dayofweek) % 7)          # lørdag 20.-26. juni
+        allehelgen = a + D(days=(5 - a.dayofweek) % 7)         # lørdag 31. okt.-6. nov.
+        h = {T(aar, 1, 1): "", T(aar, 1, 6): "", p - D(days=2): "", p: "", p + D(days=1): "", T(aar, 5, 1): "",
+             p + D(days=39): "", p + D(days=49): "", T(aar, 6, 6): "", midsommer - D(days=1): "", midsommer: "",
+             allehelgen: "", T(aar, 12, 25): "", T(aar, 12, 26): ""}
+    return h
+
+
+def alle_helligdage(land):
+    h = {}
+    for aar in range(AKSE.year.min() - 1, AKSE.year.max() + 2):
+        h.update(helligdage(land, aar))
+    return h
+
+
+def lang_weekend(fridage):
+    """Længden af en sammenhængende række fridage (weekend + helligdag) på mindst 3 dage, ellers 0."""
+    fri = pd.Series((AKSE.dayofweek >= 5) | AKSE.isin(fridage), index=AKSE).astype(int)
+    loeb = (fri != fri.shift()).cumsum()
+    laengde = fri.groupby(loeb).transform("sum") * fri
+    return laengde.where(laengde >= 3, 0)
+
+
+dk = alle_helligdage("dk")
+dk_dage = pd.DatetimeIndex(sorted(dk))
+med = lambda *navne: AKSE.isin([d for d, n in dk.items() if n in navne]).astype(int)
+
+hd = pd.DataFrame(index=AKSE)
+hd["helligdag"] = AKSE.isin(dk_dage).astype(int)
+hd["paaske_helligdag"] = med("skaertorsdag", "langfredag", "paaskedag", "2_paaskedag")
+hd["kr_himmelfart"] = med("kr_himmelfart")
+hd["pinse"] = med("pinsedag", "2_pinsedag")
+hd["juledage"] = med("juledag", "2_juledag")
+hd["nytaar"] = med("nytaar")
+hd["juleaften_nytaarsaften"] = ((AKSE.month == 12) & AKSE.day.isin([24, 31])).astype(int)
+hd["grundlovsdag"] = ((AKSE.month == 6) & (AKSE.day == 5)).astype(int)
+# klemmedag: fredag efter en torsdags-helligdag eller mandag før en tirsdags-helligdag
+hd["brodag"] = [int(d not in dk and ((d.dayofweek == 4 and d - pd.Timedelta(days=1) in dk) or
+                                     (d.dayofweek == 0 and d + pd.Timedelta(days=1) in dk))) for d in AKSE]
+hd["lang_weekend"] = lang_weekend(dk_dage)
+# antal dage til/fra nærmeste helligdag (højst 3), ellers 9
+afstand = np.subtract.outer(AKSE.values, dk_dage.values).astype("timedelta64[D]").astype(int)
+naermeste = afstand[np.arange(len(AKSE)), np.abs(afstand).argmin(axis=1)]
+hd["dage_fra_helligdag"] = np.where(np.abs(naermeste) <= 3, naermeste, 9)
+tilfoej_gruppe("helligdage_dk", hd)
+
+udl_antal = sum(AKSE.isin(pd.DatetimeIndex(list(alle_helligdage(l)))).astype(int) for l in ("de", "no", "se"))
+udl = pd.DataFrame({"udl_helligdag_n": udl_antal,
+                    "udl_kun_helligdag": ((udl_antal > 0) & (hd["helligdag"] == 0)).astype(int)}, index=AKSE)
+tilfoej_gruppe("helligdage_udland", udl)
+```
+
+Variablerne i påskeformlen:
+
+| Variabel | Betydning |
+|---|---|
+| `a` | Årets placering i den 19-årige månecyklus |
+| `b` | Århundredet |
+| `c` | Årstallet inden for århundredet |
+| `d` og `e` | Skudårsstrukturen i århundredet |
+| `g` | Korrektion for forskellen mellem måne- og solkalenderen i den gregorianske kalender |
+| `h` | Antal dage fra forårsjævndøgn til påskefuldmåne |
+| `l` | Antal dage fra påskefuldmånen til den følgende søndag |
+| `m` | Korrektion for de få år, hvor beregningen ellers ville give en for sen dato |
+
+- `paaskedag()` er en kendt formel til at regne påskesøndag ud. Skærtorsdag, langfredag, Kristi himmelfart og pinse ligger et fast antal dage fra påske.
+- `lang_weekend` er fx 4 i påskens fire fridage og 3 i Kristi himmelfarts-weekenden.
+- `dage_fra_helligdag` fanger, at dagene lige før og efter en helligdag ofte opfører sig anderledes.
+- `udl_helligdag_n` tæller, hvor mange af Tyskland, Norge og Sverige der har helligdag den dag (0-3). `udl_kun_helligdag` er 1, når nabolandene har fri, men Danmark ikke har.
+
+## Skoleferier og skolefridage (kilde: kommunens ferieplan)
+
+```{python}
+#| label: skoleferier
+plan = pd.read_excel(FERIEFIL)
+plan["Startdato"] = pd.to_datetime(plan["Startdato"])
+plan["Slutdato"] = pd.to_datetime(plan["Slutdato"])
+
+TYPER = {"vinter": "vinter", "påske": "paaske", "sommer": "sommer", "efterår": "efteraar", "jul": "jul"}
+sf = pd.DataFrame(0, index=AKSE, columns=[f"ferie_{t}" for t in TYPER.values()] + ["skolefridag"])
+for _, r in plan.iterrows():
+    dage = (AKSE >= r["Startdato"]) & (AKSE <= r["Slutdato"])
+    if r["Type"] == "Skoleferie":
+        typ = next(v for k, v in TYPER.items() if k in r["Navn"].lower())
+        sf.loc[dage, f"ferie_{typ}"] = 1
+    elif r["Type"] == "Skolefridag":
+        sf.loc[dage, "skolefridag"] = 1
+
+# Ferieplanen starter med juleferien 2023/24. Juleferien 2022/23 gik til og med 3. januar 2023.
+sf.loc[:"2023-01-03", "ferie_jul"] = 1
+sf["skoleferie"] = sf[[c for c in sf.columns if c.startswith("ferie_")]].max(axis=1)
+tilfoej_gruppe("skoleferie", sf)
+print(sf.groupby(sf.index.year).sum())
+```
+
+- Rækkerne med typen *Helligdag* i ferieplanen bruges ikke her. Helligdagene er allerede beregnet ovenfor (og datoerne er de samme).
+- Juleferien 2025/26 går til og med 4. januar 2026, så den dækker også de første dage i prognosen.
+- `skolefridag` er fx fredagen efter Kristi himmelfart, hvor skolerne holder lukket.
+
+## Arrangementer i Den Gamle By (kilde: arrangementfilen)
+
+```{python}
+#| label: arrangementer
+arr = pd.read_excel(ARRANGEMENTFIL)
+arr["Start_Dato"] = pd.to_datetime(arr["Start_Dato"])
+arr["Slut_Dato"] = pd.to_datetime(arr["Slut_Dato"])
+
+
+def periode(maske):
+    """1 på alle dage, der ligger i en af arrangementets perioder."""
+    m = np.zeros(len(AKSE), dtype=int)
+    for _, r in arr[maske].iterrows():
+        m |= ((AKSE >= r["Start_Dato"]) & (AKSE <= r["Slut_Dato"])).astype(int)
+    return m
+
+
+navn = arr["Arrangement"].str.lower()
+ev = pd.DataFrame(index=AKSE)
+ev["jul_i_dgb"] = periode(navn.str.contains("jul i den gamle by"))
+ev["allehelgen"] = periode(navn.str.contains("allehelgen"))
+ev["sommer_i_dgb"] = periode(navn.str.contains("sommer i den gamle by"))
+ev["by_night"] = periode(arr["Kategori"] == "Aftenåbent")
+ev["festuge"] = periode(navn.str.contains("festuge"))
+ev["ny_hovedindgang"] = (AKSE >= arr.loc[arr["Kategori"] == "Strukturelt_Løft", "Start_Dato"].min()).astype(int)
+
+# Hvor langt er vi inde i julesæsonen, og hvor langt er der til juleaften?
+jul_start = pd.Series(AKSE.where(ev["jul_i_dgb"].diff().fillna(ev["jul_i_dgb"]) == 1), index=AKSE).ffill()
+ev["jul_dag_nr"] = np.where(ev["jul_i_dgb"] == 1, (AKSE - pd.DatetimeIndex(jul_start)).days, -1)
+til_jul = np.array([(pd.Timestamp(d.year, 12, 24) - d).days for d in AKSE])
+ev["dage_til_juleaften"] = np.where((til_jul >= -10) & (til_jul <= 60), til_jul, 99)
+tilfoej_gruppe("arrangementer", ev)
+print(ev.groupby(ev.index.year).sum()[["jul_i_dgb", "allehelgen", "sommer_i_dgb", "by_night", "festuge", "ny_hovedindgang"]])
+```
+
+- `jul_i_dgb` er Den Gamle Bys egne datoer for julesæsonen, fx 18.11-31.12.2023. Julen er den travleste tid på året.
+- `jul_dag_nr` tæller dagene fra julesæsonens start, og `dage_til_juleaften` tæller ned til 24. december. Weekenderne lige før jul er de travleste dage overhovedet.
+- `ny_hovedindgang` er 0 før 1. maj 2024 og 1 derefter. Den nye hovedindgang er en varig ændring, så variablen forbliver 1 i 2025 og 2026.
+- De vinter-, påske- og efterårsarrangementer, der ligger i skoleferierne, er ikke lavet til egne variable, fordi de dækker præcis de samme dage som skoleferierne.
+- Foredragsaftenerne *Tirsdage i Theatret* bruges ikke. De findes kun i 2025, så modellen kan ikke lære noget om dem fra træningsdata (2023-2024).
+
+## Krydstogtskibe (kilde: Aarhus Havns anløbsliste)
+
+```{python}
+#| label: krydstogt
+kt_fil = sorted(MAPPE.glob(KRYDSTOGT_MOENSTER))[0]
+
+# Læs hele filen (csv med semikolon eller xlsx) - kolonnerne vælges bagefter efter navn
+if kt_fil.suffix.lower() == ".csv":
+    kt = pd.read_csv(kt_fil, sep=";")
+else:
+    kt = pd.read_excel(kt_fil)
+kt.columns = [str(c).strip() for c in kt.columns]
+print("Kolonner i filen:", list(kt.columns))
+
+
+def kolonne(*navne):
+    """Find den første kolonne, hvis navn indeholder et af ordene (uanset store/små bogstaver)."""
+    for n in navne:
+        for c in kt.columns:
+            if n.lower() in c.lower() and not c.endswith(".1"):   # ".1" = dubletkolonne fra pivottabellen
+                return c
+    return None
+
+
+DATO, GAESTER, NATION, AFLYST = kolonne("ankomstdato", "dato"), kolonne("antal gæster", "gæster"), \
+    kolonne("nationalitet"), kolonne("aflyst")
+assert DATO and GAESTER, f"Fandt ikke dato- eller gæstekolonnen. Kolonner: {list(kt.columns)}"
+
+# Fjern tomme rækker og aflyste anløb (hvis filen har en Aflyst-kolonne)
+kt = kt[kt[DATO].notna()].copy()
+if AFLYST:
+    kt = kt[pd.to_numeric(kt[AFLYST], errors="coerce").fillna(0) != 1]
+
+# Datoen kan være tekst (13-04-2023) eller en rigtig Excel-dato - dayfirst klarer begge
+kt["dato"] = pd.to_datetime(kt[DATO], dayfirst=True, errors="coerce")
+kt = kt[kt["dato"].notna()].copy()
+kt["gaester"] = pd.to_numeric(kt[GAESTER].astype(str).str.strip(), errors="coerce")
+tysk = kt[NATION].astype(str).str.startswith("Tysk") if NATION else False
+kt["tyske"] = np.where(tysk, kt["gaester"], 0)
+
+kryds = kt.groupby("dato").agg(krydstogt_antal=("gaester", "size"), krydstogt_gaester=("gaester", "sum"),
+                               krydstogt_tyske_gaester=("tyske", "sum"))
+tilfoej_gruppe("krydstogt", kryds)
+print(f"{len(kt)} anløb fra {kt_fil.name}:")
+print(kryds.groupby(kryds.index.year).sum())
+```
+
+- Kolonnerne findes efter navn og ikke efter placering. Så virker koden, uanset om filen er gemt som csv eller xlsx, og uanset hvor mange kolonner den har. Dubletkolonner fra en pivottabel (navne der ender på ".1") springes over.
+- Et aflyst anløb (`Aflyst = 1`) fjernes. Det gælder ét anløb i 2023.
+- Mange krydstogtgæster er tyske, og de har en tendens til at besøge Den Gamle By. Derfor tælles de også for sig.
+- Sejlplanen offentliggøres lang tid i forvejen, så variablen er kendt 14 dage frem.
+
+## Oversigt
+
+```{python}
+#| label: oversigt-variable
+print(pd.Series({g: len(k) for g, k in GRUPPER.items()}, name="antal variable"))
+print("I alt:", V.shape[1], "variable")
+```
+
+# Train/test-split efter dato
+
+Som i opskriften: alt før 2025 er træning, og 2025 er test. De 14 prognosedage i 2026 hører til ingen af dem.
+
+Testdata bliver ikke lavet her. `X_test` og `y_test` oprettes først i afsnittet "Åbn testen", efter at alle valg er låst.
+
+```{python}
+#| label: split
+kendt = AKSE <= SIDSTE_DAG
+er_train = kendt & (AKSE < TEST_START)
+er_test = kendt & (AKSE >= TEST_START)
+
+y_alle = np.log(besog.reindex(AKSE))   # log(besøg); NaN på prognosedagene
+X_train, y_train = V[er_train], y_alle[er_train]
+datoer_train = pd.Series(AKSE[er_train])
+
+# Kontrol: træningsdata må ikke indeholde en eneste dag fra testperioden
+assert X_train.index.max() < pd.Timestamp(TEST_START), "Træningsdata indeholder testdage!"
+TEST_AABEN = False   # sættes først til True i afsnittet 'Åbn testen'
+
+print(f"Træning: {AKSE[er_train][0].date()} til {AKSE[er_train][-1].date()} ({er_train.sum()} dage)")
+print(f"Test:    {AKSE[er_test][0].date()} til {AKSE[er_test][-1].date()} ({er_test.sum()} dage) - lukket indtil videre")
+```
+
+- Vi forudsiger log(besøg) og regner tilbage med `np.exp`.
+
+# Rolling origin-folds med 14-dages blokke
+
+Vi bruger `TimeSeriesSplit`, men med blokke på 14 dage.
+
+```{python}
+#| label: folds
+tscv = TimeSeriesSplit(n_splits=ANTAL_FOLDS, test_size=HORISONT)
+folds = list(tscv.split(X_train))
+# Kontrol: alle trænings- og valideringsdage i CV ligger før testperioden
+assert all(datoer_train[va].max() < pd.Timestamp(TEST_START) for _, va in folds)
+
+oversigt = pd.DataFrame([
+    {"fold": i + 1, "træning til": datoer_train[tr[-1]].date(), "antal træningsdage": len(tr),
+     "validering fra": datoer_train[va[0]].date(), "validering til": datoer_train[va[-1]].date()}
+    for i, (tr, va) in enumerate(folds)
+])
+print(f"Antal folds: {len(folds)}")
+oversigt.head()
+```
+
+- Første fold træner på 731 − 26 × 14 = 367 dage, altså hele 2023 og to dage af 2024. Derefter rykker origin 14 dage frem ad gangen.
+- Sidste valideringsblok slutter 31.12.2024.
+
+```{python}
+#| label: fig-folds
+#| fig-cap: "Rolling origin: træning (blå) og validering (orange), 14 dage ad gangen"
+fig, ax = plt.subplots(figsize=(10, 5))
+for i, (tr, va) in enumerate(folds):
+    ax.barh(i + 1, len(tr), left=datoer_train[tr[0]], color=BLAA, alpha=0.35, height=0.6)
+    ax.barh(i + 1, len(va), left=datoer_train[va[0]], color=ORANGE, height=0.6)
+ax.set_ylabel("Fold")
+ax.invert_yaxis()
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# Målestok: MAE i antal gæster
+
+`GridSearchCV` måler normalt fejlen på log-skala, fordi modellen er trænet på log. Opgaven måles i antal gæster, så vi laver vores egen *scorer*, der regner tilbage til gæster, før MAE beregnes. Så vælger CV direkte den model, der har lavest MAE i gæster.
+
+```{python}
+#| label: scorer
+def mae_gaester(y_sand, y_pred):
+    return mean_absolute_error(np.exp(y_sand), np.exp(y_pred))
+
+
+MAE_GAESTER = make_scorer(mae_gaester, greater_is_better=False)
+
+
+def cv_mae(model, kolonner=None):
+    """Gennemsnitlig MAE i gæster over de 26 folds."""
+    X = X_train if kolonner is None else X_train[kolonner]
+    return -cross_val_score(model, X, y_train, cv=folds, scoring=MAE_GAESTER, n_jobs=-1).mean()
+```
+
+- `make_scorer(..., greater_is_better=False)` fortæller sklearn, at lav værdi er godt. Derfor bliver scoren negativ, og vi sætter minus foran.
+
+# Benchmark: samme ugedag sidste år
+
+Den Gamle Bys nuværende metode er at bruge antal gæster samme ugedag sidste år (364 dage før). Vi måler den på præcis de samme valideringsdage som modellerne.
+
+```{python}
+#| label: benchmark
+bench = besog.shift(364)   # samme ugedag sidste år
+bench_cv = np.mean([mean_absolute_error(besog[datoer_train[va]], bench[datoer_train[va]]) for _, va in folds])
+print(f"Benchmark, CV-MAE 2024: {bench_cv:.0f} gæster")
+```
+
+# Modeller
+
+## Lasso
+
+```{python}
+#| label: lasso
+pipe_lasso = Pipeline([("skaler", StandardScaler()), ("model", Lasso(max_iter=50_000))])
+gs_lasso = GridSearchCV(pipe_lasso, {"model__alpha": np.logspace(-5, -1, 30)},
+                        cv=folds, scoring=MAE_GAESTER, n_jobs=-1)
+gs_lasso.fit(X_train, y_train)
+print("Bedste alpha:", round(gs_lasso.best_params_["model__alpha"], 5))
+print(f"Lasso, CV-MAE: {-gs_lasso.best_score_:.0f} gæster")
+```
+
+- Lasso er lineær. Den lægger effekterne sammen på log-skala, fx "lørdag + juleferie". Den kan ikke selv opdage, at en lørdag i december betyder meget mere end en lørdag i februar, medmindre vi laver de kombinationer som ekstra variable.
+
+## Gradient boosting
+
+`HistGradientBoostingRegressor` bygger mange små beslutningstræer efter hinanden, hvor hvert nyt træ retter fejlene fra de tidligere. Træer finder selv kombinationer som "lørdag i julesæsonen".
+
+```{python}
+#| label: hgb
+gs_hgb = GridSearchCV(
+    HistGradientBoostingRegressor(max_iter=300, l2_regularization=3.0, random_state=0),
+    {"learning_rate": [0.03, 0.05, 0.1], "max_depth": [3, 4, 6], "min_samples_leaf": [5, 10]},
+    cv=folds, scoring=MAE_GAESTER, n_jobs=-1)
+gs_hgb.fit(X_train, y_train)
+print("Bedste indstillinger:", gs_hgb.best_params_)
+print(f"Gradient boosting, CV-MAE: {-gs_hgb.best_score_:.0f} gæster")
+```
+
+- `learning_rate` er, hvor meget hvert træ må rette. `max_depth` er, hvor mange spørgsmål et træ må stille i træk. `min_samples_leaf` er, hvor få dage en gruppe i bunden af et træ må have. De tre styrer, hvor fleksibel modellen er.
+- `l2_regularization` er en straf ligesom i lasso, så modellen ikke tilpasser sig tilfældig støj.
+
+## Extra trees
+
+`ExtraTreesRegressor` laver 300 træer uafhængigt af hinanden med tilfældige delinger og tager gennemsnittet.
+
+```{python}
+#| label: et
+gs_et = GridSearchCV(
+    ExtraTreesRegressor(n_estimators=300, random_state=0),
+    {"min_samples_leaf": [1, 2, 4], "max_features": [0.5, 0.7, 1.0]},
+    cv=folds, scoring=MAE_GAESTER, n_jobs=-1)
+gs_et.fit(X_train, y_train)
+print("Bedste indstillinger:", gs_et.best_params_)
+print(f"Extra trees, CV-MAE: {-gs_et.best_score_:.0f} gæster")
+```
+
+## Gennemsnit af de to træmodeller
+
+De to træmodeller laver forskellige fejl. Et gennemsnit af dem er derfor ofte bedre end hver for sig.
+
+```{python}
+#| label: ensemble
+ensemble = VotingRegressor([("hgb", gs_hgb.best_estimator_), ("et", gs_et.best_estimator_)])
+ens_cv = cv_mae(ensemble)
+
+resultat = pd.Series({
+    "Samme ugedag sidste år": bench_cv,
+    "Lasso": -gs_lasso.best_score_,
+    "Gradient boosting": -gs_hgb.best_score_,
+    "Extra trees": -gs_et.best_score_,
+    "Gennemsnit (boosting + extra trees)": ens_cv,
+}, name="CV-MAE 2024").round(0)
+print(resultat.to_string())
+```
+
+- `VotingRegressor` træner begge modeller og tager gennemsnittet af deres forudsigelser.
+
+Vi vælger den model, der har den laveste CV-MAE:
+
+```{python}
+#| label: vaelg-model
+modeller = {"Lasso": gs_lasso.best_estimator_, "Gradient boosting": gs_hgb.best_estimator_,
+            "Extra trees": gs_et.best_estimator_, "Gennemsnit (boosting + extra trees)": ensemble}
+valgt_navn = resultat.drop("Samme ugedag sidste år").idxmin()
+valgt = modeller[valgt_navn]
+print("Valgt model:", valgt_navn)
+```
+
+# Hvilke grupper af variable hjælper? {#sec-grupper}
+
+Nu fjerner vi én gruppe ad gangen og ser, hvad der sker med CV-MAE. Bliver fejlen større uden gruppen, hjælper gruppen. Kalenderen beholdes altid.
+
+```{python}
+#| label: gruppetest
+alle_kolonner = list(V.columns)
+med_alle = cv_mae(valgt)
+test_grupper = []
+for g, kol in GRUPPER.items():
+    if g == "kalender":
+        continue
+    uden = cv_mae(valgt, [c for c in alle_kolonner if c not in kol])
+    test_grupper.append({"gruppe": g, "antal variable": len(kol), "CV-MAE uden gruppen": round(uden),
+                         "gruppen sænker MAE med": round(uden - med_alle, 1)})
+gruppetest = pd.DataFrame(test_grupper).set_index("gruppe")
+print(f"CV-MAE med alle grupper: {med_alle:.0f}")
+gruppetest
+```
+
+Grupper, der gør fejlen mindst én gæst større, når de er med, smides ud. Valget træffes kun ud fra CV på 2024.
+
+```{python}
+#| label: valgte-grupper
+fjern = gruppetest.index[gruppetest["gruppen sænker MAE med"] <= -1].tolist()
+KOLONNER = [c for c in alle_kolonner if not any(c in GRUPPER[g] for g in fjern)]
+print("Fjernes:", fjern if fjern else "ingen")
+print(f"Endelig model: {valgt_navn} med {len(KOLONNER)} variable")
+```
+
+# Prognoseinterval kalibreret på 2024
+
+Prognosen skal leveres med et 80 %-interval. Intervallet beregnes ud fra de fejl, den valgte model laver i krydsvalideringen på 2024: modellen trænes på alle dage før hver 14-dages blok og forudsiger blokken, præcis som den rullende prognose i drift. Dermed er intervallet lavet uden at se 2025, og 2025 kan bruges til en ægte test af, om det holder.
+
+```{python}
+#| label: interval-kalibrering
+assert not TEST_AABEN, "Intervallet skal beregnes, før testen åbnes"
+
+fejl_2024 = []
+for tr, va in folds:
+    m = clone(valgt).fit(X_train.iloc[tr][KOLONNER], y_train.iloc[tr])
+    pred = np.exp(m.predict(X_train.iloc[va][KOLONNER]))
+    sand = np.exp(y_train.iloc[va].values)
+    fejl_2024.append(pd.Series(np.log(sand / pred), index=datoer_train.iloc[va].values))
+fejl_2024 = pd.concat(fejl_2024)
+
+# 10 %- og 90 %-fraktilerne af log-fejlene giver et 80 %-interval
+lav, hoej = fejl_2024.quantile([0.10, 0.90])
+print(f"Fejl fra krydsvalideringen på 2024: {len(fejl_2024)} dage")
+print(f"Interval: prognose x {np.exp(lav):.2f} til prognose x {np.exp(hoej):.2f}")
+```
+
+- Log-fejlen er log(faktisk / prognose). Fraktilerne regnes tilbage med `np.exp`, så intervallet bliver procentvist: en travl dag får et bredere interval i antal gæster end en stille dag.
+
+# Lås alle valg
+
+Alle valg er nu truffet ud fra 2023-2024. De gemmes i en fil med tidsstempel, før testen åbnes.
+
+```{python}
+#| label: laas-valg
+import json
+from datetime import datetime
+
+soegninger = {"Lasso": [gs_lasso], "Gradient boosting": [gs_hgb], "Extra trees": [gs_et],
+              "Gennemsnit (boosting + extra trees)": [gs_hgb, gs_et]}
+LAAST = {
+    "tidspunkt": datetime.now().isoformat(timespec="seconds"),
+    "model": valgt_navn,
+    "indstillinger": [gs.best_params_ for gs in soegninger[valgt_navn]],
+    "antal_variable": len(KOLONNER),
+    "variable": list(KOLONNER),
+    "interval_lav": float(lav),
+    "interval_hoej": float(hoej),
+    "cv_mae": float(resultat[valgt_navn]),
+}
+with open(UD_MAPPE / "laaste_valg.json", "w", encoding="utf-8") as f:
+    json.dump(LAAST, f, ensure_ascii=False, indent=2, default=str)
+
+print("LÅST:", LAAST["tidspunkt"])
+print(f"  Model: {LAAST['model']} med {LAAST['antal_variable']} variable")
+print(f"  Indstillinger: {LAAST['indstillinger']}")
+print(f"  Interval: x {np.exp(LAAST['interval_lav']):.2f} til x {np.exp(LAAST['interval_hoej']):.2f}")
+```
+
+# Åbn testen: evaluér én gang på 2025
+
+Først nu åbnes 2025. Alle valg er låst i `laaste_valg.json`. Testen sker på to måder.
+
+**A. Som i underviserens opskrift:** én model trænet på 2023-2024 forudsiger hele 2025. Det svarer til en prognosehorisont på op til et år.
+
+**B. Rullende 14-dages prognose:** hver 14. dag trænes modellen igen på alle dage frem til i går, og de næste 14 dage forudsiges. Det er sådan, prognosen skal bruges i praksis, og det er den, der svarer til vores opgave.
+
+```{python}
+#| label: test
+# Testen må kun åbnes, når alle valg er låst
+assert "LAAST" in globals(), "Kør 'Lås alle valg' før testen"
+TEST_AABEN = True
+X_test, y_test = V[er_test], y_alle[er_test]
+
+endelig = clone(valgt)
+
+# A. Én model trænet på 2023-2024
+endelig.fit(X_train[KOLONNER], y_train)
+pred_a = pd.Series(np.exp(endelig.predict(X_test[KOLONNER])), index=X_test.index)
+
+# B. Rullende: ny model hver 14. dag, trænet på alt før blokken
+test_dage = X_test.index
+pred_b = pd.Series(index=test_dage, dtype=float)
+for start in range(0, len(test_dage), HORISONT):
+    blok = test_dage[start:start + HORISONT]
+    traen = kendt & (AKSE < blok[0])
+    m = clone(valgt).fit(V.loc[traen, KOLONNER], y_alle[traen])
+    pred_b[blok] = np.exp(m.predict(V.loc[blok, KOLONNER]))
+
+faktisk = besog[test_dage]
+test_res = pd.Series({
+    "Samme ugedag sidste år": mean_absolute_error(faktisk, bench[test_dage]),
+    "A. Model trænet på 2023-2024": mean_absolute_error(faktisk, pred_a),
+    "B. Rullende 14-dages prognose": mean_absolute_error(faktisk, pred_b),
+}, name="Test-MAE 2025 (gæster)").round(0)
+print(test_res.to_string())
+```
+
+- Begge tal er ægte testtal: alle valg er låst ud fra 2023-2024, før 2025 blev åbnet.
+- B bruger nyere data end A, fordi modellen også lærer af de første måneder af 2025. Derfor er B normalt lidt bedre.
+- Sammenlign med CV-MAE for 2024. Testfejlen kan godt være lavere end CV-fejlen, fordi modellen i 2025 har to års træningsdata, mens første fold i CV kun havde ét år.
+
+## Holder intervallet? Dækningsgrad på 2025
+
+Intervallet er låst ud fra 2024. Nu tælles, hvor stor en andel af dagene i 2025 der faktisk lå inden for det.
+
+```{python}
+#| label: interval-daekning
+nedre = pred_b * np.exp(LAAST["interval_lav"])
+oevre = pred_b * np.exp(LAAST["interval_hoej"])
+inde = faktisk.between(nedre, oevre)
+
+MD = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
+daekning = inde.groupby(test_dage.month).mean().mul(100)
+daekning.index = MD
+
+print(f"Dækning i 2025: {inde.mean():.1%} (mål 80 %)")
+print(f"  under intervallet: {(faktisk < nedre).mean():.1%} (forventet 10 %)")
+print(f"  over intervallet:  {(faktisk > oevre).mean():.1%} (forventet 10 %)")
+print(daekning.round(0).to_string())
+```
+
+```{python}
+#| label: fig-daekning
+#| fig-cap: "Dækningsgrad pr. måned i 2025 for 80 %-intervallet, kalibreret på 2024"
+fig, ax = plt.subplots(figsize=(10, 4))
+soejler = ax.bar(MD, daekning, color=BLAA)
+for r, v in zip(soejler, daekning):
+    ax.text(r.get_x() + r.get_width() / 2, v + 1.5, f"{v:.0f}", ha="center", fontsize=9)
+ax.axhline(80, color="black", linestyle="--", linewidth=1)
+ax.text(-0.45, 81.5, "Mål: 80 %", fontsize=9)
+ax.set_ylim(0, 108)
+ax.set_ylabel("Dækningsgrad (%)")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.savefig(UD_MAPPE / "interval_daekning_2025.png", dpi=200)
+plt.show()
+```
+
+- Ligger dækningen over 80 %, er intervallet lidt forsigtigt (for bredt). Ligger den under, er det for smalt.
+- I drift bør intervallet genberegnes løbende ud fra de seneste 12 måneders rullende prognosefejl.
+
+```{python}
+#| label: fig-maaned
+#| fig-cap: "MAE pr. måned i 2025: rullende 14-dages prognose mod samme ugedag sidste år"
+pr_maaned = pd.DataFrame({
+    "Model": (faktisk - pred_b).abs().groupby(test_dage.month).mean(),
+    "Samme ugedag sidste år": (faktisk - bench[test_dage]).abs().groupby(test_dage.month).mean(),
+})
+fig, ax = plt.subplots(figsize=(10, 4))
+x = np.arange(1, 13)
+ax.bar(x - 0.18, pr_maaned["Samme ugedag sidste år"], width=0.34, color=ORANGE, label="Samme ugedag sidste år")
+ax.bar(x + 0.18, pr_maaned["Model"], width=0.34, color=BLAA, label="Model")
+ax.set_xticks(x, ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"])
+ax.set_ylabel("MAE (gæster pr. dag)")
+ax.grid(axis="y", color="#e7e7e7")
+ax.set_axisbelow(True)
+ax.spines[["top", "right", "left"]].set_visible(False)
+ax.legend(frameon=False)
+plt.tight_layout()
+plt.savefig(UD_MAPPE / "mae_pr_maaned_2025.png", dpi=130)
+plt.show()
+```
+
+# Den endelige 14-dages prognose
+
+Til sidst trænes modellen på alle kendte dage (2023-2025), og de 14 dage efter 31.12.2025 forudsiges.
+
+Intervallet er det låste interval fra 2024 (se "Prognoseinterval kalibreret på 2024"). Det er testet på 2025 i afsnittet "Holder intervallet?".
+
+```{python}
+#| label: prognose
+slutmodel = clone(valgt).fit(V.loc[kendt, KOLONNER], y_alle[kendt])
+prognose = pd.Series(np.exp(slutmodel.predict(V.loc[PROGNOSE_DAGE, KOLONNER])), index=PROGNOSE_DAGE)
+
+lav, hoej = LAAST["interval_lav"], LAAST["interval_hoej"]   # låst interval fra 2024
+UGEDAGE = ["man", "tir", "ons", "tor", "fre", "lør", "søn"]
+tabel = pd.DataFrame({
+    "ugedag": [UGEDAGE[d.dayofweek] for d in PROGNOSE_DAGE],
+    "prognose": prognose.round().astype(int),
+    "nedre_80": (prognose * np.exp(lav)).round().astype(int),
+    "oevre_80": (prognose * np.exp(hoej)).round().astype(int),
+    "samme_ugedag_sidste_aar": besog.reindex(PROGNOSE_DAGE - pd.Timedelta(days=364)).values.astype(int),
+}, index=PROGNOSE_DAGE)
+tabel.index = tabel.index.date
+tabel.index.name = "dato"
+tabel.to_csv(UD_MAPPE / "prognose_14_dage.csv", sep=";", encoding="utf-8-sig")
+print(f"I alt: {tabel['prognose'].sum()} gæster (samme ugedag sidste år: {tabel['samme_ugedag_sidste_aar'].sum()})")
+tabel
+```
+
+- `samme_ugedag_sidste_aar` er Den Gamle Bys egen metode til sammenligning: fx sammenlignes torsdag 1.1.2026 med torsdag 2.1.2025.
+- Tabellen gemmes også som `resultater/prognose_14_dage.csv`.
+
+```{python}
+#| label: fig-prognose
+#| fig-cap: "De seneste 7 dage og prognosen for de næste 14 dage"
+hist = besog.iloc[-7:]   # kun en uge, ellers drukner prognosen i juletallene
+fig, ax = plt.subplots(figsize=(10, 4))
+ax.plot(hist.index, hist.values, color=GRAA, linewidth=2, label="Faktiske gæster")
+ax.fill_between(PROGNOSE_DAGE, tabel["nedre_80"], tabel["oevre_80"], color=BLAA, alpha=0.12, linewidth=0,
+                label="80 %-interval")
+ax.plot(PROGNOSE_DAGE, prognose, color=BLAA, linewidth=2, marker="o", label="Prognose")
+ax.plot(PROGNOSE_DAGE, tabel["samme_ugedag_sidste_aar"], color=ORANGE, linewidth=2, label="Samme ugedag sidste år")
+ax.set_ylabel("Gæster pr. dag")
+ax.grid(axis="y", color="#e7e7e7")
+ax.set_axisbelow(True)
+ax.spines[["top", "right", "left"]].set_visible(False)
+ax.legend(frameon=False, ncol=2)
+plt.tight_layout()
+plt.savefig(UD_MAPPE / "prognose_14_dage.png", dpi=130)
+plt.show()
+```
+
+
+# Statistiske nøgletal
+
+Her beregnes de samme nøgletal som i regnearket *Regression – vejledende* (fanen "Stat") for teståret 2025.
+
+```{python}
+#| label: noegletal-funktion
+def noegletal(faktisk, forudsagt, p=None):
+    """Nøgletal som i Stat-fanen. p = antal forklarende variable (bruges til RSE)."""
+    y = np.asarray(faktisk, dtype=float)
+    yhat = np.asarray(forudsagt, dtype=float)
+    n = len(y)
+    e = y - yhat                                 # residualer
+    rss = np.sum(e ** 2)                         # residual sum of squares
+    tss = np.sum((y - y.mean()) ** 2)            # total sum of squares
+    ess = np.sum((yhat - y.mean()) ** 2)         # explained sum of squares
+    d = {
+        "n": n,
+        "RSS": rss,
+        "TSS": tss,
+        "ESS": ess,
+        "R2": 1 - rss / tss,
+        "MSE": rss / n,
+        "RMSE": np.sqrt(rss / n),
+        "MAE": np.mean(np.abs(e)),
+        "MAPE (%)": 100 * np.mean(np.abs(e / y)),
+        "Bias (gns. residual)": np.mean(e),
+        "Korrelation (faktisk, forudsagt)": np.corrcoef(y, yhat)[0, 1],
+    }
+    if p is not None:
+        d["RSE"] = np.sqrt(rss / (n - p - 1))
+    return d
+```
+
+- Formlerne er de samme som i regnearket: residual = faktisk − forudsagt, RSS = summen af de kvadrerede residualer, TSS = summen af de kvadrerede afvigelser fra gennemsnittet, R² = 1 − RSS/TSS.
+- **Bias** er gennemsnittet af residualerne. Er den positiv, rammer modellen i gennemsnit for lavt. Er den negativ, rammer den for højt.
+
+## Teståret 2025
+
+```{python}
+#| label: noegletal-test
+p_var = len(KOLONNER)
+tabel_stat = pd.DataFrame({
+    "Samme ugedag sidste år": noegletal(faktisk, bench[test_dage]),
+    "A. Model trænet på 2023-2024": noegletal(faktisk, pred_a, p_var),
+    "B. Rullende 14-dages prognose": noegletal(faktisk, pred_b, p_var),
+}).T
+tabel_stat["Forbedring af MAE ift. benchmark (%)"] = 100 * (1 - tabel_stat["MAE"] / tabel_stat.loc["Samme ugedag sidste år", "MAE"])
+pd.set_option("display.float_format", lambda v: f"{v:,.2f}")
+pd.set_option("display.width", 200)
+pd.set_option("display.max_columns", 20)
+print(tabel_stat[["R2", "MAE", "RMSE", "RSE", "MSE", "MAPE (%)", "Bias (gns. residual)",
+                  "Korrelation (faktisk, forudsagt)", "Forbedring af MAE ift. benchmark (%)"]].T)
+print()
+print(tabel_stat[["n", "RSS", "TSS", "ESS"]].T)
+tabel_stat.to_csv(UD_MAPPE / "noegletal_test_2025.csv", sep=";", decimal=",", encoding="utf-8-sig")
+```
+
+Sådan læses tallene:
+
+- **R²** er andelen af variationen i det daglige gæstetal i 2025, som prognosen forklarer. Den er beregnet på testdata, som modellen ikke er trænet på, så det er et ærligt mål.
+- **MAE og RMSE** er begge i antal gæster. RMSE er større end MAE, fordi kvadreringen straffer de store fejl, især de travle dage før jul. Forskellen mellem dem viser, hvor meget enkelte store fejl fylder.
+- **RSE** justerer for antallet af forklarende variable ved at dividere med n − p − 1 i stedet for n. Med ca. 50 variable og 365 testdage bliver RSE derfor nogle procent højere end RMSE.
+- **MAPE** er den gennemsnitlige procentvise fejl. Den vægter de stille dage meget, fordi en fejl på 50 gæster er mange procent af en januardag med 150 gæster.
+- **TSS = RSS + ESS** gælder kun for lineær regression på træningsdata. For en træmodel og for testdata passer regnestykket ikke, og det er forventet. R² beregnes derfor som 1 − RSS/TSS.
+- **Benchmarket** har ingen RSE, fordi det ikke er estimeret og derfor ikke har nogen parametre.
+
+## Faktisk mod forudsagt
+
+```{python}
+#| label: fig-faktisk-forudsagt
+#| fig-cap: "Faktisk mod forudsagt antal gæster pr. dag i 2025 (rullende 14-dages prognose)"
+fig, ax = plt.subplots(figsize=(6, 6))
+ax.scatter(pred_b, faktisk, s=12, color=BLAA, alpha=0.6)
+graense = [0, max(faktisk.max(), pred_b.max()) * 1.05]
+ax.plot(graense, graense, color=GRAA, linewidth=1)
+ax.set_xlim(graense); ax.set_ylim(graense)
+ax.set_xlabel("Forudsagt antal gæster")
+ax.set_ylabel("Faktisk antal gæster")
+ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout()
+plt.savefig(UD_MAPPE / "faktisk_mod_forudsagt_2025.png", dpi=130)
+plt.show()
+```
+
+- Hvert punkt er én dag i 2025. Ligger punktet på den grå linje, ramte prognosen præcist.
+- Punkter over linjen er dage, hvor der kom flere gæster end forudsagt, og punkter under linjen er dage med færre.
+- Spredningen vokser med antallet af gæster. Det undersøges nærmere i næste afsnit.
+
+## Heteroskedasticitet
+
+Heteroskedasticitet betyder, at residualernes spredning ikke er konstant, men fx vokser med niveauet. Det undersøges med residualplot og Spearmans rangkorrelation mellem prognosen og den absolutte residual.
+
+```{python}
+#| label: heteroskedasticitet
+#| fig-cap: "Residualer mod forudsagt antal gæster: gæsteskala (venstre) og log-skala (højre)"
+from scipy.stats import spearmanr
+
+# Residualer på gæsteskala
+residualer = faktisk - pred_b
+
+# Residualer på log-skala
+log_residualer = np.log(faktisk) - np.log(pred_b)
+
+# Figur med residualer mod forudsagte værdier
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+
+# 1. Gæsteskala
+axes[0].scatter(pred_b, residualer, alpha=0.5, s=14)
+axes[0].axhline(0, color="grey", linestyle="--")
+axes[0].set_title("Residualer på gæsteskala")
+axes[0].set_xlabel("Forudsagt antal gæster")
+axes[0].set_ylabel("Residual (faktisk - forudsagt)")
+
+# 2. Log-skala
+axes[1].scatter(np.log(pred_b), log_residualer,
+                alpha=0.5, s=14)
+axes[1].axhline(0, color="grey", linestyle="--")
+axes[1].set_title("Residualer på log-skala")
+axes[1].set_xlabel("Log(forudsagt gæstetal)")
+axes[1].set_ylabel("Log-residual")
+
+plt.tight_layout()
+plt.savefig(UD_MAPPE / "residualer_2025.png", dpi=130)
+plt.show()
+
+# Undersøg om absolutte fejl vokser med prognosen
+rho, p_value = spearmanr(
+    pred_b,
+    residualer.abs()
+)
+
+print("Spearman-korrelation mellem prognosen "
+      "og absolut residual:")
+print(f"rho: {rho:.3f}")
+print(f"p-værdi: {p_value:.5f}")
+
+```
+
+```{python}
+#| label: heteroskedasticitet-skalaer
+# Sammenligning af gæsteskala og log-skala
+# Residualer på gæsteskala
+residualer = faktisk - pred_b
+
+# Residualer på log-skala
+log_residualer = np.log(faktisk) - np.log(pred_b)
+
+# Spearman på gæsteskala
+rho_gaester, p_gaester = spearmanr(
+    pred_b,
+    np.abs(residualer)
+)
+
+# Spearman på log-skala
+rho_log, p_log = spearmanr(
+    np.log(pred_b),
+    np.abs(log_residualer)
+)
+
+print("SAMMENLIGNING AF ABSOLUTTE RESIDUALER")
+print("-" * 50)
+
+print(f"Gæsteskala: rho = {rho_gaester:.3f}, "
+      f"p-værdi = {p_gaester:.8f}")
+
+print(f"Log-skala:  rho = {rho_log:.3f}, "
+      f"p-værdi = {p_log:.8f}")
+
+```
+
+Sådan læses resultatet (2025, rullende 14-dages prognose):
+
+| Skala | Spearmans rho | p-værdi | Betydning |
+|---|---|---|---|
+| Gæster | 0,43 | < 0,001 | De absolutte fejl vokser tydeligt med antallet af gæster |
+| Log | −0,24 | < 0,001 | De procentvise fejl er ikke større på travle dage. De er snarere lidt større på stille dage |
+
+- På gæsteskala er der klar **heteroskedasticitet**: jo flere gæster der forventes, jo større bliver fejlen i antal gæster. Det ses også i venstre figur, hvor residualerne spreder sig som en tragt.
+- På log-skala forsvinder mønstret. Fejlene er altså nogenlunde konstante i procent, hvilket var grunden til at modellere log(besøg). Log-transformationen har dermed løst problemet, den skulle løse.
+- Den svagt negative rho på log-skala betyder, at de stille dage har lidt større procentvise fejl. En fejl på 50 gæster på en dag med 150 gæster er 33 %. Det passer med, at MAPE (22 %) er relativt høj.
+- For Den Gamle By betyder det, at usikkerheden i antal gæster er størst på de travle dage. Derfor er 80 %-intervallet i prognosen bredere på travle dage end på stille dage.
+- p-værdierne skal læses med forsigtighed, fordi dagene ikke er uafhængige af hinanden (fejlene i samme 14-dages blok hænger sammen). Konklusionen holder dog, fordi effekten er tydelig både i figuren og i rho.
+
+# Variable, der ikke er med {#sec-ikke-med}
+
+Disse kilder er afprøvet tidligere i projektet med samme fremgangsmåde, men gjorde ikke prognosen bedre:
+
+| Kilde | Hvorfor ikke med |
+|---|---|
+| Vejr (Open-Meteo, NOAA, prognosesnapschots, Aarhus) | Kendes ikke 14 dage frem. Selv det faktiske vejr på dagen gav ikke lavere MAE |
+| TURIST og FOLK1AM (Danmarks Statistik) | Månedstal, som først offentliggøres efter 5-6 uger. Gjorde fejlen større |
+| Gæster samme ugedag sidste år som variabel | Gjorde fejlen større |
+| *Tirsdage i Theatret* | Findes kun i 2025, så modellen kan ikke lære af dem |
+
+# Sådan tilføjes en ny variabel
+
+1. Lav en DataFrame med datoen som indeks og én kolonne pr. variabel, fx `min_df`.
+2. Kald `tilfoej_gruppe("mit_navn", min_df)` i afsnittet om forklarende variable.
+3. Kør dokumentet igen. Gruppetesten viser, om den nye gruppe sænker CV-MAE, og grupper, der gør fejlen større, smides automatisk ud.
+
+Husk, at variablen skal være kendt 14 dage før. Ellers kan den ikke bruges i prognosen.
