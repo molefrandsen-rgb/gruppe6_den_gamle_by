@@ -215,7 +215,7 @@ Vi vurderer derfor, at Den Gamle By er i fase 2, "Lære om forretningen" [@alexa
 
 # Anbefaling og implementering {#sec-implementering-synopsis}
 
-Vi anbefaler lasso nu. Den kan forklares, fordi hver variabel har en effekt i procent, den har kun én hyperparameter, og prognosen kan bygges ind i Fabric og Power BI, som museet allerede bruger. Gradient boosting er den mest præcise model og udgør udviklingsvejen, når museet når fase 3. Med DGI's data governance-ramme [@DGI2026] foreslår vi en fælles definition af et besøg og tre roller: data owner i ledelsen, data steward hos analytikeren og data custodian i IT. Modellen vedligeholdes centralt, mens prognosen bruges decentralt i fronten (hub-and-spoke).
+Vi anbefaler lasso nu. Den kan forklares, fordi hver variabel har en effekt i procent, den har kun én hyperparameter, og prognosen kan bygges ind i Fabric og Power BI, som museet allerede bruger. Gradient boosting er den mest præcise model og udgør udviklingsvejen, når museet når fase 3. Med DGI's data governance-ramme [@DGI2026] foreslår vi en fælles definition af et besøg og tre roller: data owner i ledelsen, data steward hos analytikeren og data custodian i IT. Modellen vedligeholdes centralt, mens prognosen bruges decentralt i fronten.
 
 I forandringsmatricen er implementeringen en adaption [@balogun2016; @Forandringsledelse]: opgaven er uændret, men beslutningsgrundlaget forbedres trinvist. Leavitts model [-@leavitt1965] viser, at teknologien ikke kan stå alene: prognosen vises med 80 %-interval i det eksisterende dashboard, planlæggerne må afvige fra den, og dataroller sikrer ansvaret. Med Lewins kraftfeltanalyse [-@lewin1947] er drivkræfterne økonomien og ledelsens digitale fokus, mens modkræfterne er erfaringsbaserede beslutninger og frygten for, at prognosen bruges til at skære i vagter. Optøningen sker derfor med konkrete eksempler og budskabet om forudsigelige vagter og mindre madspild, forandringen ved parallel kørsel med den nuværende metode, og fastfrysningen ved løbende opfølgning på MAE.
 
@@ -230,7 +230,7 @@ Hypoteserne besvares således:
 - **H3 forkastes**, da de største effekter kommer fra arrangementer, ferier og weekend. Udenlandske helligdage blev fjernet i lassos gruppetest og sænkede kun fejlen med én gæst i gradient boosting, og krydstogt hjalp kun gradient boosting (ca. 7 gæster).
 - **H4 understøttes**, da flere observationer peger på, at Den Gamle By er i fase 2 af datamodenhed.
 
-I begge modeller blev alle valg, også prognoseintervallet, låst ud fra 2023-2024, før 2025 blev åbnet. Resultaterne har dog tre forbehold. Begge modeller er kun testet på ét år, så resultaterne bør bekræftes på 2026. Intervallerne dækker 86-87 % af dagene i 2025 og er dermed lidt for brede, så de bør genberegnes løbende ud fra de seneste 12 måneders prognosefejl. Organisationsanalysen bygger på ét interview med økonomi- og datafunktionen, så vagtplanlæggernes perspektiv mangler og bør undersøges som næste skridt.
+I begge modeller blev alle valg, også prognoseintervallet, låst ud fra 2023-2024, før 2025 blev åbnet. Resultaterne har dog tre forbehold. Begge modeller er kun testet på ét år, så resultaterne bør bekræftes på 2026. Intervallerne dækker 86-87 % af dagene i 2025 og er dermed lidt for brede, så de bør genberegnes løbende ud fra de seneste 12 måneders prognosefejl. Organisationsanalysen bygger på ét interview med økonomi- og datafunktionen, så vagtplanlæggernes perspektiv mangler.
 
 ```{=latex}
 \clearpage
